@@ -41,10 +41,11 @@ jobs:
         with:
           toolchain: stable
           override: true
-      - name: Install maturin
-        run: pip install maturin pytest
-      - name: Build and install
-        run: maturin develop --release
+      - name: Install and build
+        run: |
+          pip install maturin pytest
+          maturin build --release -o dist
+          pip install --find-links=dist velox --force-reinstall
       - name: Run tests
         run: pytest tests/ -v
       - name: Benchmark help latency (<10ms)
