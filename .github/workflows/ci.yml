@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rs/toolchain@v1
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+          override: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install ruff mypy pytest
+      - run: ruff check velox/
+      - run: ruff format --check velox/
+      - run: mypy velox/ --strict
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo fmt -- --check
+
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions-rs/toolchain@v1
+        with:
+          toolchain: stable
+          override: true
+      - name: Install maturin
+        run: pip install maturin pytest
+      - name: Build and install
+        run: maturin develop --release
+      - name: Run tests
+        run: pytest tests/ -v
+      - name: Benchmark help latency (<10ms)
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
+        run: |
+          pip install hyperfine || cargo install hyperfine
+          hyperfine --warmup 3 "python -m velox.run --help" --export-json hyperfine.json
+          python -c "import json; d=json.load(open('hyperfine.json')); m=d['results'][0]['mean']; print(f'Mean {m*1000:.2f}ms'); exit(0 if m < 0.010 else 1)"
