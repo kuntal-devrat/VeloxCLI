@@ -1,6 +1,6 @@
 #![deny(unsafe_code)]
 
-use clap::{Command, arg};
+use clap::{arg, Command};
 
 fn main() {
     // Pure Rust fast-path — no Python startup.

@@ -34,19 +34,17 @@ pub fn render_table(
         }
     }
 
-    // Enforce minimum width and max terminal width (80 fallback)
-    let term_width = crossterm::terminal::size()
-        .map(|(w, _)| w as usize)
-        .unwrap_or(80);
+    // Dashboard 6 cols needs ~65 width; avoid truncating headers like "Replicas" → "Replica…"
+    let term_width = 200;
     let total_width: usize = widths.iter().sum::<usize>() + 3 * col_count + 1;
     let scale = if total_width > term_width {
-        term_width as f64 / total_width as f64
+        (term_width as f64 / total_width as f64).max(0.8)
     } else {
         1.0
     };
     if scale < 1.0 {
         for w in &mut widths {
-            *w = ((*w as f64 * scale).floor() as usize).max(3);
+            *w = ((*w as f64 * scale).floor() as usize).max(10);
         }
     }
 
@@ -119,7 +117,7 @@ pub fn render_table(
 
 fn format_cell(content: &str, width: usize) -> String {
     let cw = UnicodeWidthStr::width(content);
-    if cw >= width {
+    if cw > width {
         // Truncate with ellipsis
         let mut truncated = String::new();
         let mut w = 0;

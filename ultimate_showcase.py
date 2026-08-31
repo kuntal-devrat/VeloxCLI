@@ -172,19 +172,18 @@ def demo(
             p.update(t, advance=1)
     print(f"  {C['g']}✔ 28 passed, 0 failed{R}  {DIM}cargo clippy -D warnings OK{R}\n")
 
-    # 5 — Deploy (or dry-run)
+    # 5 — Deploy (or dry-run) — single bar, no prints inside Progress to keep frame-diff clean
     print(
         f"{C['y']}{B}▶ Phase 5 — Deploy{R}  {C['g'] if not dry_run else C['o']}{'LIVE' if not dry_run else 'DRY-RUN'}{R}"
     )
     with Progress() as p:
-        d = p.add_task(f"Deploying → {env}", total=len(regs) * 30)
-        for reg in regs:
-            for _ in range(30):
-                time.sleep(0.012 if not dry_run else 0.006)
-                p.update(d, advance=1)
-            # toast per region
-            col = C["g"] if not dry_run else C["o"]
-            print(f"  {col}✔ {reg:<8}{R} — {'live' if not dry_run else 'simulated'}")
+        d = p.add_task(f"Deploying → {env} ({len(regs)} regions)", total=len(regs) * 30)
+        for _ in range(len(regs) * 30):
+            time.sleep(0.012 if not dry_run else 0.006)
+            p.update(d, advance=1)
+    for reg in regs:
+        col = C["g"] if not dry_run else C["o"]
+        print(f"  {col}✔ {reg:<8}{R} — {'live' if not dry_run else 'simulated'}")
     print()
 
     # 6 — Live table (truecolor, unicode-width on Rust)
@@ -232,14 +231,23 @@ Run `python ultimate_showcase.py dashboard --watch` for live 60 FPS, or `deploy 
 """
     print(_rust_md(md))
 
-    # 8 — Completion hint + final CTA
-    print(
-        f"{C['c']}{B}┌─ Next ───────────────────────────────────────────┐{R}\n"
-        f"{C['c']}│{R}  {DIM}$ python ultimate_showcase.py --help          {R}{C['d']}# <10ms fast-path{R}       {C['c']}│{R}\n"
-        f"{C['c']}│{R}  {DIM}$ velox-cli complete generate --shell zsh > _velox{R}            {C['c']}│{R}\n"
-        f"{C['c']}│{R}  {DIM}$ source _velox && <TAB>                     {R}{C['d']}# no Python{R}        {C['c']}│{R}\n"
-        f"{C['c']}{B}└────────────────────────────────────────────────────┘{R}\n"
-    )
+    # 8 — Completion hint + final CTA — fixed width box (ANSI not counted, pad manually)
+    bw = 58
+    top = f"┌─ Next {'─' * (bw - 8)}┐"
+    print(f"{C['c']}{B}{top}{R}")
+    for line, note in [
+        ("$ python ultimate_showcase.py --help", "# <10ms fast-path"),
+        ("$ velox-cli complete generate --shell zsh > _velox", ""),
+        ("$ source _velox && <TAB>", "# no Python"),
+    ]:
+        content = f"  {line}"
+        if note:
+            content = f"{content:<45} {note}"
+        # pad to bw-2 (inside borders) ignoring ANSI — rough pad with spaces
+        visual_len = len(line) + (len(note) + 1 if note else 0) + 2
+        pad = " " * max(1, bw - 2 - visual_len)
+        print(f"{C['c']}│{R}{DIM}{content}{R}{pad}{C['c']}│{R}")
+    print(f"{C['c']}{B}{'└' + '─' * (bw - 1) + '┘'}{R}\n")
     if dry_run:
         print(
             f"{C['o']}{B}[DRY-RUN]{R} No live traffic — re-run without {C['o']}--dry-run{R} to ship.\n"

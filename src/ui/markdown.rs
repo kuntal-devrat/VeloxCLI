@@ -32,7 +32,12 @@ pub fn render_markdown(content: &str, _is_tty: bool) -> String {
                 ));
             } else {
                 in_code_block = false;
-                out.push_str("\x1b[38;2;100;116;139m└─────┘\x1b[0m\n");
+                let label = if code_lang.is_empty() {
+                    "code".to_string()
+                } else {
+                    code_lang.clone()
+                };
+                out.push_str(&format!("\x1b[38;2;100;116;139m└─ {} ─┘\x1b[0m\n", label));
             }
             continue;
         }
